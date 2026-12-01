@@ -5,17 +5,17 @@ you picked one. At least five entries. For each: what you chose, what you reject
 one entry must be a decision you later reversed — say what changed your mind. It can be any entry
 below, not necessarily the last one; add a **Later reversed:** line to whichever one it is.
 
-## Decision 1
+## Decision 1 — Session handling
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+- **Chose:** Opaque random session tokens stored in a `Session` Postgres table and sent in an `httpOnly` cookie.
+- **Rejected:** Signed stateless JWT/HMAC cookies backed by a `SESSION_SECRET` environment variable.
+- **Why:** Storing sessions in Postgres removes the need to configure or rotate an extra `SESSION_SECRET` env var across local dev and hosting, lets logout invalidate a session immediately on the server, and is simple to query alongside user role checks on each request.
 
-## Decision 2
+## Decision 2 — Section archiving
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+- **Chose:** A soft-archive boolean (`Section.isArchived`) that excludes archived sections from default queries and writer views while leaving all articles and timeline events untouched.
+- **Rejected:** Deleting sections (or forcing editors to reassign/delete articles first) or moving articles to a catch-all "Archived" section.
+- **Why:** Goal 2 explicitly requires archiving to hide sections without destroying data or articles, and Goal 9 requires preserving article history. Keeping `isArchived` on `Section` lets editors view and restore a section later with all assignments and articles intact.
 
 ## Decision 3
 

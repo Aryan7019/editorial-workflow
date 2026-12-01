@@ -31,6 +31,7 @@ export default async function RootLayout({
                 <Link href="/">Dashboard</Link>
                 <Link href="/sections">Sections</Link>
                 <Link href="/articles">Articles</Link>
+                <Link href="/my-articles">My Articles</Link>
                 <Link href="/alerts">Alerts</Link>
               </nav>
             )}

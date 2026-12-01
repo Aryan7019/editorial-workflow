@@ -69,6 +69,20 @@ a:hover {
   gap: 12px;
 }
 
+.row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.space-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -129,6 +143,20 @@ a:hover {
   border-radius: 999px;
   background: #e2e8f0;
   color: #334155;
+}
+
+.badge-archived {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.alert-success {
+  padding: 10px 12px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  border-radius: 4px;
+  font-size: 14px;
 }
 
 .alert-error {
