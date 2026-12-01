@@ -6,3 +6,146 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum UserRole {
+  EDITOR
+  WRITER
+}
+
+enum ArticleStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+}
+
+enum TimelineEventType {
+  ARTICLE_CREATED
+  STATUS_CHANGED
+  REVISION_OPENED
+  REVISION_STATUS_CHANGED
+  REVISION_PUBLISHED
+  COMMENT_ADDED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         UserRole
+  createdAt    DateTime @default(now())
+
+  sessions           Session[]
+  ownedSections      Section[]              @relation("OwningEditor")
+  sectionAssignments SectionWriter[]
+  authoredArticles   Article[]              @relation("ArticleAuthor")
+  authoredRevisions  ArticleRevision[]      @relation("RevisionAuthor")
+  timelineEvents     ArticleTimelineEvent[] @relation("TimelineActor")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Section {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  description    String
+  owningEditorId String
+  isArchived     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  owningEditor User            @relation("OwningEditor", fields: [owningEditorId], references: [id])
+  writers      SectionWriter[]
+  articles     Article[]
+}
+
+model SectionWriter {
+  sectionId  String
+  userId     String
+  assignedAt DateTime @default(now())
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([sectionId, userId])
+  @@index([userId])
+}
+
+model Article {
+  id                    String        @id @default(cuid())
+  sectionId             String
+  authorId              String
+  title                 String
+  body                  String
+  status                ArticleStatus @default(DRAFT)
+  publishAt             DateTime?
+  publishedAt           DateTime?
+  // Incremented each time the article is scheduled so alert dismissals only apply to that schedule cycle
+  scheduleVersion       Int           @default(0)
+  alertDismissedVersion Int?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  section        Section                @relation(fields: [sectionId], references: [id])
+  author         User                   @relation("ArticleAuthor", fields: [authorId], references: [id])
+  revisions      ArticleRevision[]
+  timelineEvents ArticleTimelineEvent[]
+
+  @@index([sectionId, status])
+  @@index([authorId])
+  @@index([status, publishAt])
+  @@index([status, publishedAt])
+  @@index([updatedAt])
+}
+
+model ArticleRevision {
+  id             String        @id @default(cuid())
+  articleId      String
+  revisionNumber Int
+  authorId       String
+  title          String
+  body           String
+  status         ArticleStatus @default(DRAFT)
+  publishAt      DateTime?
+  publishedAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  article        Article                @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  author         User                   @relation("RevisionAuthor", fields: [authorId], references: [id])
+  timelineEvents ArticleTimelineEvent[]
+
+  @@unique([articleId, revisionNumber])
+  @@index([articleId, status])
+}
+
+model ArticleTimelineEvent {
+  id         String            @id @default(cuid())
+  articleId  String
+  actorId    String
+  eventType  TimelineEventType
+  oldStatus  ArticleStatus?
+  newStatus  ArticleStatus?
+  revisionId String?
+  comment    String?
+  note       String?
+  createdAt  DateTime          @default(now())
+
+  article  Article          @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  actor    User             @relation("TimelineActor", fields: [actorId], references: [id])
+  revision ArticleRevision? @relation(fields: [revisionId], references: [id], onDelete: SetNull)
+
+  @@index([articleId, createdAt])
+}
