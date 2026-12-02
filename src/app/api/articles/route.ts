@@ -2,6 +2,23 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireApiUser } from "@/lib/auth";
 import { canCreateInSection } from "@/lib/permissions";
+import { findArticles, parseArticleSearchParams } from "@/lib/articleQuery";
+
+export async function GET(request: Request) {
+  const auth = await requireApiUser();
+  if (auth.error) return auth.error;
+
+  const { searchParams } = new URL(request.url);
+  const raw: Record<string, string> = {};
+  searchParams.forEach((value, key) => {
+    raw[key] = value;
+  });
+
+  const parsed = parseArticleSearchParams(raw);
+  const result = await findArticles(auth.user, parsed);
+
+  return NextResponse.json(result);
+}
 
 export async function POST(request: Request) {
   const auth = await requireApiUser();
