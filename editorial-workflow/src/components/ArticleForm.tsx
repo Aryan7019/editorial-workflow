@@ -69,7 +69,11 @@ export default function ArticleForm(props: CreateProps | EditProps) {
           setError(data.error || "Could not save article.");
           return;
         }
-        setMessage("Article saved.");
+        setMessage(
+          data.returnedToReview
+            ? "Saved. Because content changed, status returned to In Review."
+            : "Article saved."
+        );
         router.refresh();
       }
     } catch {

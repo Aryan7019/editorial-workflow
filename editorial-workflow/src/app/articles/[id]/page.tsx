@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requirePageUser } from "@/lib/auth";
 import { canEditArticle, canViewArticle } from "@/lib/permissions";
 import ArticleForm from "@/components/ArticleForm";
+import ArticleWorkflowActions from "@/components/ArticleWorkflowActions";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,18 @@ export default async function ArticleDetailPage({
         </Link>
       </div>
 
+      <ArticleWorkflowActions
+        articleId={article.id}
+        status={article.status}
+        authorId={article.authorId}
+        currentUserId={user.id}
+        currentUserRole={user.role}
+        publishAt={article.publishAt ? article.publishAt.toISOString() : null}
+        publishedAt={
+          article.publishedAt ? article.publishedAt.toISOString() : null
+        }
+      />
+
       <div className="card">
         <h2 style={{ marginTop: 0, fontSize: "16px" }}>Content</h2>
         <div style={{ whiteSpace: "pre-wrap", fontSize: "15px" }}>
@@ -83,6 +96,12 @@ export default async function ArticleDetailPage({
       {canEditDirectly && (
         <div className="card">
           <h2 style={{ marginTop: 0, fontSize: "17px" }}>Edit article</h2>
+          {(article.status === "APPROVED" || article.status === "SCHEDULED") && (
+            <p className="muted" style={{ marginTop: 0 }}>
+              Note: editing content while {article.status.toLowerCase()} will
+              move this article back to In Review.
+            </p>
+          )}
           <ArticleForm
             mode="edit"
             articleId={article.id}

@@ -89,10 +89,44 @@ export async function PATCH(
     );
   }
 
-  const updated = await db.article.update({
-    where: { id },
-    data: { title, body: content },
+  const contentChanged = title !== article.title || content !== article.body;
+  const needsDemotion =
+    contentChanged &&
+    (article.status === "APPROVED" || article.status === "SCHEDULED");
+
+  const updated = await db.$transaction(async (tx) => {
+    const nextArticle = await tx.article.update({
+      where: { id },
+      data: {
+        title,
+        body: content,
+        ...(needsDemotion
+          ? {
+              status: "IN_REVIEW",
+              publishAt: null,
+            }
+          : {}),
+      },
+    });
+
+    if (needsDemotion) {
+      await tx.articleTimelineEvent.create({
+        data: {
+          articleId: article.id,
+          actorId: user.id,
+          eventType: "STATUS_CHANGED",
+          oldStatus: article.status,
+          newStatus: "IN_REVIEW",
+          note: "Content edited; returned to In Review",
+        },
+      });
+    }
+
+    return nextArticle;
   });
 
-  return NextResponse.json({ article: updated });
+  return NextResponse.json({
+    article: updated,
+    returnedToReview: needsDemotion,
+  });
 }
