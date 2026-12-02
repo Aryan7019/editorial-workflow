@@ -6,6 +6,7 @@ import {
   parseArticleSearchParams,
   type ArticleSearchParams,
 } from "@/lib/articleQuery";
+import ArticlesTableClient from "@/components/ArticlesTableClient";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +71,18 @@ export default async function ArticlesPage({
     result.totalCount
   );
 
+  const serializedItems = result.items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    status: item.status,
+    publishAt: item.publishAt ? item.publishAt.toISOString() : null,
+    publishedAt: item.publishedAt ? item.publishedAt.toISOString() : null,
+    updatedAt: item.updatedAt.toISOString(),
+    sectionId: item.sectionId,
+    sectionName: item.sectionName,
+    authorName: item.authorName,
+  }));
+
   return (
     <div className="stack">
       <div className="space-between">
@@ -79,9 +92,14 @@ export default async function ArticlesPage({
             Search and filter articles across sections you can access.
           </p>
         </div>
-        <Link href="/articles/new" className="btn btn-primary">
-          New article
-        </Link>
+        <div className="row" style={{ gap: "8px" }}>
+          <a href="/api/articles/export" className="btn">
+            Export calendar CSV
+          </a>
+          <Link href="/articles/new" className="btn btn-primary">
+            New article
+          </Link>
+        </div>
       </div>
 
       <div className="card">
@@ -199,52 +217,13 @@ export default async function ArticlesPage({
           </span>
         </div>
 
-        {result.items.length === 0 ? (
+        {serializedItems.length === 0 ? (
           <p className="muted">No articles match your filters.</p>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Section</th>
-                <th>Author</th>
-                <th>Status</th>
-                <th>Publish time</th>
-                <th>Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.items.map((article) => {
-                const pubDate = article.publishedAt ?? article.publishAt;
-                return (
-                  <tr key={article.id}>
-                    <td>
-                      <Link href={`/articles/${article.id}`}>
-                        <strong>{article.title}</strong>
-                      </Link>
-                    </td>
-                    <td>
-                      <Link href={`/sections/${article.sectionId}`}>
-                        {article.sectionName}
-                      </Link>
-                    </td>
-                    <td>{article.authorName}</td>
-                    <td>
-                      <span className="badge">
-                        {article.status.toLowerCase().replace("_", " ")}
-                      </span>
-                    </td>
-                    <td className="muted">
-                      {pubDate ? new Date(pubDate).toLocaleString() : "—"}
-                    </td>
-                    <td className="muted">
-                      {new Date(article.updatedAt).toISOString().slice(0, 10)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <ArticlesTableClient
+            items={serializedItems}
+            isEditor={user.role === "EDITOR"}
+          />
         )}
 
         {result.totalPages > 1 && (
