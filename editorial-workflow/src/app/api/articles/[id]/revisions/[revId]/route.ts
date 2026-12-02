@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireApiUser } from "@/lib/auth";
 import { canEditArticle } from "@/lib/permissions";
+import { evaluateContentEdit } from "@/lib/workflow";
 
 export async function PATCH(
   request: Request,
@@ -43,29 +44,23 @@ export async function PATCH(
     return NextResponse.json({ error: perm.reason }, { status: 403 });
   }
 
-  if (revision.status === "PUBLISHED") {
+  const editResult = evaluateContentEdit({
+    currentStatus: revision.status,
+    currentTitle: revision.title,
+    currentBody: revision.body,
+    nextTitle: typeof body.title === "string" ? body.title : undefined,
+    nextBody: typeof body.body === "string" ? body.body : undefined,
+    publishedErrorMessage: "Published revisions cannot be edited.",
+  });
+
+  if (!editResult.ok) {
     return NextResponse.json(
-      { error: "Published revisions cannot be edited." },
-      { status: 409 }
+      { error: editResult.error },
+      { status: editResult.statusCode }
     );
   }
 
-  const title =
-    typeof body.title === "string" ? body.title.trim() : revision.title;
-  const content =
-    typeof body.body === "string" ? body.body.trim() : revision.body;
-
-  if (!title || !content) {
-    return NextResponse.json(
-      { error: "Title and body cannot be empty." },
-      { status: 400 }
-    );
-  }
-
-  const changed = title !== revision.title || content !== revision.body;
-  const needsDemotion =
-    changed &&
-    (revision.status === "APPROVED" || revision.status === "SCHEDULED");
+  const { title, body: content, needsDemotion } = editResult;
 
   const updated = await db.$transaction(async (tx) => {
     const nextRev = await tx.articleRevision.update({

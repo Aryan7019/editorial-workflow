@@ -145,3 +145,55 @@ export function validateTransition(params: {
     error: explainIllegalTransition(currentStatus, targetStatus),
   };
 }
+
+export type ContentEditResult =
+  | {
+      ok: true;
+      title: string;
+      body: string;
+      needsDemotion: boolean;
+    }
+  | {
+      ok: false;
+      statusCode: number;
+      error: string;
+    };
+
+export function evaluateContentEdit(params: {
+  currentStatus: ArticleStatus;
+  currentTitle: string;
+  currentBody: string;
+  nextTitle?: string;
+  nextBody?: string;
+  publishedErrorMessage?: string;
+}): ContentEditResult {
+  if (params.currentStatus === "PUBLISHED") {
+    return {
+      ok: false,
+      statusCode: 409,
+      error:
+        params.publishedErrorMessage ??
+        "Published articles cannot be edited directly. Open a new revision instead.",
+    };
+  }
+
+  const title = (params.nextTitle ?? params.currentTitle).trim();
+  const body = (params.nextBody ?? params.currentBody).trim();
+
+  if (!title || !body) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "Title and body cannot be empty.",
+    };
+  }
+
+  const changed =
+    title !== params.currentTitle || body !== params.currentBody;
+  const needsDemotion =
+    changed &&
+    (params.currentStatus === "APPROVED" ||
+      params.currentStatus === "SCHEDULED");
+
+  return { ok: true, title, body, needsDemotion };
+}
