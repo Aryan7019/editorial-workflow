@@ -17,11 +17,11 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 - **Rejected:** Deleting sections (or forcing editors to reassign/delete articles first) or moving articles to a catch-all "Archived" section.
 - **Why:** Goal 2 explicitly requires archiving to hide sections without destroying data or articles, and Goal 9 requires preserving article history. Keeping `isArchived` on `Section` lets editors view and restore a section later with all assignments and articles intact.
 
-## Decision 3
+## Decision 3 — Published revisions model
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+- **Chose:** Keep live `title` and `body` directly on `Article`, allow at most one open (non-`PUBLISHED`) `ArticleRevision` at a time, and copy the revision's `title` and `body` onto `Article` atomically inside a transaction when that revision reaches `PUBLISHED`.
+- **Rejected:** Storing all content exclusively in `ArticleRevision` (even for initial drafts) and having `Article` point to a `liveRevisionId`.
+- **Why:** Pre-publish articles don't need revision overhead, and keeping the current live text on `Article` makes search, filtering, and listing queries direct with no joins. Limiting to one active revision at a time prevents two competing edits from overwriting each other.
 
 ## Decision 4
 

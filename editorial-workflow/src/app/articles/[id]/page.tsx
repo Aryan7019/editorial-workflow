@@ -5,6 +5,8 @@ import { requirePageUser } from "@/lib/auth";
 import { canEditArticle, canViewArticle } from "@/lib/permissions";
 import ArticleForm from "@/components/ArticleForm";
 import ArticleWorkflowActions from "@/components/ArticleWorkflowActions";
+import ArticleRevisionPanel from "@/components/ArticleRevisionPanel";
+import ArticleTimeline from "@/components/ArticleTimeline";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,19 @@ export default async function ArticleDetailPage({
     include: {
       section: { select: { id: true, name: true, isArchived: true } },
       author: { select: { id: true, name: true, email: true } },
+      revisions: {
+        orderBy: { revisionNumber: "desc" },
+        include: {
+          author: { select: { id: true, name: true } },
+        },
+      },
+      timelineEvents: {
+        orderBy: { createdAt: "asc" },
+        include: {
+          actor: { select: { id: true, name: true, role: true } },
+          revision: { select: { revisionNumber: true } },
+        },
+      },
     },
   });
 
@@ -45,6 +60,32 @@ export default async function ArticleDetailPage({
 
   const editPerm = canEditArticle(user, article);
   const canEditDirectly = editPerm.allowed && article.status !== "PUBLISHED";
+
+  const serializedRevisions = article.revisions.map((r) => ({
+    id: r.id,
+    revisionNumber: r.revisionNumber,
+    authorId: r.authorId,
+    authorName: r.author.name,
+    title: r.title,
+    body: r.body,
+    status: r.status,
+    publishAt: r.publishAt ? r.publishAt.toISOString() : null,
+    publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
+    createdAt: r.createdAt.toISOString(),
+  }));
+
+  const serializedTimeline = article.timelineEvents.map((e) => ({
+    id: e.id,
+    eventType: e.eventType,
+    actorName: e.actor.name,
+    actorRole: e.actor.role,
+    oldStatus: e.oldStatus,
+    newStatus: e.newStatus,
+    revisionNumber: e.revision?.revisionNumber ?? null,
+    comment: e.comment,
+    note: e.note,
+    createdAt: e.createdAt.toISOString(),
+  }));
 
   return (
     <div className="stack">
@@ -111,14 +152,22 @@ export default async function ArticleDetailPage({
         </div>
       )}
 
-      {article.status === "PUBLISHED" && (
-        <div className="card">
-          <p className="muted" style={{ margin: 0 }}>
-            This article is published and cannot be edited directly. Revision
-            controls will appear here in the next step.
-          </p>
-        </div>
+      {(article.status === "PUBLISHED" || serializedRevisions.length > 0) && (
+        <ArticleRevisionPanel
+          articleId={article.id}
+          articleStatus={article.status}
+          canOpenOrEdit={editPerm.allowed}
+          currentUserId={user.id}
+          currentUserRole={user.role}
+          revisions={serializedRevisions}
+        />
       )}
+
+      <ArticleTimeline
+        articleId={article.id}
+        events={serializedTimeline}
+        canComment={user.role === "EDITOR" || !article.section.isArchived}
+      />
     </div>
   );
 }
