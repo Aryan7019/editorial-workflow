@@ -6,69 +6,70 @@ Include at least one prompt that produced something wrong, and what you did abou
 
 ---
 
-## 1. Assignment breakdown and commit plan
+## 1. Understanding the assignment and planning commits
 
 ### Prompt
-"Analyse all requirements in README.md and docs/, then split the work into small incremental commits using Next.js + TypeScript + Prisma + Postgres with a plain UI."
+"First read README.md and everything in docs, then tell me step by step how to build this. Split the whole work into small commits using Next.js and Postgres, and keep the UI simple and plain."
 
 ### What you got
-A full 10-goal requirement breakdown (highlighting edge cases like self-approval ban, edit-demotion, per-item bulk error reporting, and alert re-appearance) and a 16-commit roadmap across 6 sessions.
+A breakdown of all 10 goals, edge cases to watch out for (like blocking self-approval, resetting approved articles on edit, and per-item bulk results), and a 16-commit plan.
 
 ### What you corrected
-Early commit message examples used formal `feat:`/`chore:` prefixes and the initial setup put app code inside an `editorial-workflow/` subfolder. Switched to simpler everyday commit messages and later moved app files to the repository root so Vercel would auto-detect Next.js without extra Root Directory configuration.
+The first plan used formal commit names (`feat:`, `chore:`) and started with the app inside an `editorial-workflow/` subfolder. Changed commit messages to plain normal text and later moved all app files up to the repo root so Vercel detects Next.js automatically without extra settings.
 
 ---
 
-## 2. Project setup and session authentication
+## 2. Project setup and login
 
 ### Prompt
-"Scaffold Next.js with Prisma and Postgres, plus email/password login and session helpers."
+"Set up Next.js with Prisma and Postgres, and add email/password login with editor and writer roles."
 
 ### What you got
-Next.js 15 App Router skeleton, `prisma/schema.prisma` starter, `.env.example` with `DATABASE_URL` and `SESSION_SECRET`, and `src/lib/auth.ts` with `bcryptjs` and cookie helpers.
+A working Next.js App Router setup, `.env.example` with `DATABASE_URL` and `SESSION_SECRET`, and login/logout routes using cookies and `bcryptjs`.
 
 ### What you corrected
-Removed `SESSION_SECRET` from `.env.example` and `.env` and changed `auth.ts` to use opaque random tokens stored in a Postgres `Session` table instead of signed cookies, avoiding extra environment secret configuration.
+`SESSION_SECRET` wasn't really needed and added an extra env variable to manage. Removed `SESSION_SECRET` from `.env` and `.env.example`, and switched to storing random session tokens in a `Session` table in Postgres instead.
 
 ---
 
 ## 3. Database schema, sections, and article workflow
 
 ### Prompt
-"Design the Prisma schema for users, sections, section assignments, articles, revisions, and immutable timeline events, then implement the state machine and revision flow."
+"Create the database tables for sections, writer assignments, articles, revisions, and timeline events. Then build the article status flow so writers can submit drafts, editors can approve/schedule/publish, and nobody can approve their own article."
 
 ### What you got
-`schema.prisma` with `Article`, `ArticleRevision`, `ArticleTimelineEvent`, `scheduleVersion`/`alertDismissedVersion` on `Article`, `src/lib/workflow.ts` (`validateTransition`), section CRUD/archive routes, and revision + timeline endpoints.
+The Prisma schema, section pages with archive/restore and writer assignment, the `validateTransition` rules, revision support for published articles, and the append-only timeline with comments.
 
 ### What you corrected
-During test preparation, noticed direct-edit checks (`PUBLISHED` block and `APPROVED`/`SCHEDULED` demotion back to `IN_REVIEW`) were duplicated across both `PATCH /api/articles/[id]` and `PATCH /api/articles/[id]/revisions/[revId]`. Extracted `evaluateContentEdit()` into `src/lib/workflow.ts` and covered both paths in unit tests.
+While writing unit tests, noticed the same checks for blocking edits on published articles and sending edited `Approved`/`Scheduled` articles back to `In Review` were copy-pasted in both the article edit route and the revision edit route. Pulled that logic into one shared `evaluateContentEdit` function in `src/lib/workflow.ts` and tested it.
 
 ---
 
-## 4. Server-side search, bulk actions, dashboard, and overdue alerts
+## 4. Search, bulk actions, dashboard, and overdue alerts
 
 ### Prompt
-"Add server-side search/filter/sort/pagination, bulk schedule/unpublish with per-article reports, CSV export, dashboard KPIs with an 8-week chart, and overdue alerts with nav badge and dismissal."
+"Add server-side article search with filters, sorting, and pagination, plus bulk schedule/unpublish with per-article errors, CSV download, the dashboard with an 8-week chart, and overdue publish alerts with a navbar badge."
 
 ### What you got
-`src/lib/articleQuery.ts` (parameterized `Prisma.sql`), `/api/articles/bulk`, `/api/articles/export`, `src/lib/dashboard.ts`, `src/lib/alerts.ts`, and `/alerts`.
+All of those endpoints and pages (`articleQuery.ts`, bulk/export APIs, `dashboard.ts`, `alerts.ts`, and `/alerts`).
 
 ### What you corrected
-Noticed two issues when reviewing and testing against real requests:
-1. When transitioning to `SCHEDULED`, `alertDismissedVersion` needed to be explicitly cleared (in addition to incrementing `scheduleVersion`) so both SQL `IS DISTINCT FROM` checks and standard Prisma filters stay consistent.
-2. In `articleQuery.ts`, requesting a high page number (e.g. `?page=99`) after narrowing search filters returned empty rows and `"Showing 981–3 of 3"`. Clamped `page` to `totalPages` before running the `LIMIT`/`OFFSET` query.
+Two small fixes came up here:
+1. When an article was scheduled again, `alertDismissedVersion` needed to be cleared alongside incrementing `scheduleVersion` so dismissed alerts cleanly reset for the new schedule cycle.
+2. In `articleQuery.ts`, if someone was on `?page=99` and filtered down to 3 results, it showed empty rows and `"Showing 981–3 of 3"`. Clamped the requested page number to `totalPages` before running the SQL query.
 
 ---
 
-## 5. Seed data and live walkthrough debugging (where something broke)
+## 5. Seed data and testing the running app (things that broke)
 
 ### Prompt
-"Write an idempotent seed script covering all 10 goals, build the app, and run an end-to-end walkthrough against the live server."
+"Write a seed script with demo editors, writers, sections, articles, overdue items, and 8 weeks of published posts, then test the whole app on a running server and fix any errors."
 
 ### What you got
-`prisma/seed.mjs` (5 users, 5 sections including 1 archived, 22 articles, revisions, and timeline events) and an HTTP walkthrough script.
+`prisma/seed.mjs` and an end-to-end test run against a local production server connected to Neon.
 
-### What you corrected (actual broken output fixed)
-1. **Production cookie bug on local HTTP:** `auth.ts` originally set `secure: process.env.NODE_ENV === "production"`, which drops cookies on plain `http://` runs of `next start`. Changed it to check `x-forwarded-proto === "https"` so HTTPS deployments (Vercel) set `Secure` while local HTTP `next start` also works.
-2. **Stale `.next` webpack crash in `next dev`:** Running `npm run build` followed by `npm run dev` caused `Cannot find module './607.js'` and `Cannot read properties of undefined (reading 'call')` on `/login` due to mixed `.next/` chunks. Cleared `.next/` and added a `predev` cleanup script in `package.json` so `npm run dev` always starts cleanly.
-3. **Seed script count typo:** `seed.mjs` initially logged `21 articles` when it actually created `22` articles; corrected the log message and verified idempotency on re-run.
+### What you corrected
+Three real issues showed up and had to be fixed:
+1. **Cookies dropped over local HTTP:** `auth.ts` set `secure: true` whenever `NODE_ENV === "production"`, which breaks login cookies when running `next start` locally on `http://`. Changed it to check the `x-forwarded-proto === "https"` header instead, so it stays `secure` on Vercel HTTPS while still working locally.
+2. **`next dev` crashed on `/login` (`Cannot find module './607.js'`):** Running `npm run dev` right after `npm run build` mixed old production chunks inside `.next/` with dev chunks. Deleted `.next/` and added a `predev` script in `package.json` to clear `.next` automatically before starting dev.
+3. **Wrong count in seed log:** `seed.mjs` printed `21 articles` even though it inserted `22` articles. Fixed the log text and tested that running the seed script twice skips cleanly instead of duplicating rows.
