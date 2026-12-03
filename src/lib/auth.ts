@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import type { UserRole } from "@prisma/client";
@@ -36,11 +36,14 @@ export async function createSession(userId: string): Promise<string> {
     },
   });
 
+  const headerStore = await headers();
+  const isHttps = headerStore.get("x-forwarded-proto") === "https";
+
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     expires: expiresAt,
   });

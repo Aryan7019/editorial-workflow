@@ -83,9 +83,8 @@ export async function findArticles(
   user: SessionUser,
   params: ArticleSearchParams
 ): Promise<ArticleSearchResult> {
-  const page = Math.max(1, params.page ?? 1);
+  const requestedPage = Math.max(1, params.page ?? 1);
   const pageSize = Math.min(50, Math.max(1, params.pageSize ?? 10));
-  const offset = (page - 1) * pageSize;
 
   const conditions: Prisma.Sql[] = [Prisma.sql`s."isArchived" = false`];
 
@@ -140,6 +139,8 @@ export async function findArticles(
 
   const totalCount = Number(countRows[0]?.count ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const offset = (page - 1) * pageSize;
 
   const items = await db.$queryRaw<ArticleListItem[]>`
     SELECT
