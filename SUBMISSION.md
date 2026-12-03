@@ -5,7 +5,7 @@ Fill this in and commit it. This is the first file we open.
 ## Links
 
 - **GitHub repository:** https://github.com/Aryan7019/editorial-workflow
-- **Live application:** <paste your Vercel URL here after deploying>
+- **Live application:** https://editorial-workflow-five.vercel.app/
 
 ## Notes for the reviewer
 
