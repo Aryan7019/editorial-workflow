@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
+import { getOverdueAlertCount } from "@/lib/alerts";
 import LogoutButton from "@/components/LogoutButton";
 import "./globals.css";
 
@@ -17,6 +18,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const user = await getCurrentUser();
+  const overdueCount = user ? await getOverdueAlertCount(user) : 0;
 
   return (
     <html lang="en">
@@ -32,7 +34,12 @@ export default async function RootLayout({
                 <Link href="/sections">Sections</Link>
                 <Link href="/articles">Articles</Link>
                 <Link href="/my-articles">My Articles</Link>
-                <Link href="/alerts">Alerts</Link>
+                <Link href="/alerts">
+                  Alerts{" "}
+                  {overdueCount > 0 && (
+                    <span className="badge badge-danger">{overdueCount}</span>
+                  )}
+                </Link>
               </nav>
             )}
           </div>

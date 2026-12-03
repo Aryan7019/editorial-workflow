@@ -119,7 +119,10 @@ export async function POST(request: Request) {
           publishAt: check.nextPublishAt,
           publishedAt: check.nextPublishedAt,
           ...(targetStatus === "SCHEDULED"
-            ? { scheduleVersion: { increment: 1 } }
+            ? {
+                scheduleVersion: { increment: 1 },
+                alertDismissedVersion: null,
+              }
             : {}),
         },
       });

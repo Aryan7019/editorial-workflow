@@ -23,11 +23,11 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 - **Rejected:** Storing all content exclusively in `ArticleRevision` (even for initial drafts) and having `Article` point to a `liveRevisionId`.
 - **Why:** Pre-publish articles don't need revision overhead, and keeping the current live text on `Article` makes search, filtering, and listing queries direct with no joins. Limiting to one active revision at a time prevents two competing edits from overwriting each other.
 
-## Decision 4
+## Decision 4 — Overdue alert dismissal tracking
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+- **Chose:** Track a `scheduleVersion` integer on `Article` (incremented every time the article enters `SCHEDULED`) alongside `alertDismissedVersion`, and consider an alert active when `alertDismissedVersion IS DISTINCT FROM scheduleVersion`.
+- **Rejected:** Storing a single `alertDismissed: boolean` flag on `Article`, or building a separate `AlertDismissals` table.
+- **Why:** A plain boolean breaks Goal 10 because once dismissed, unpublishing and rescheduling the article would keep the alert hidden if the new publish time also passed. Versioning each schedule cycle on `Article` resets the alert automatically on re-schedule without adding an extra table.
 
 ## Decision 5
 

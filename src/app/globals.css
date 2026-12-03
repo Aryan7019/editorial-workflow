@@ -150,6 +150,11 @@ a:hover {
   color: #92400e;
 }
 
+.badge-danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+
 .alert-success {
   padding: 10px 12px;
   background: #f0fdf4;
